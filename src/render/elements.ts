@@ -1,8 +1,10 @@
 import rough from 'roughjs';
 import type { RoughCanvas } from 'roughjs/bin/canvas';
-import type { MapElement } from '../core/types';
+import type { DoorElement, LabelElement, WallElement } from '../core/types';
 
-const INK = '#1a1a1a';
+export const INK = '#1a1a1a';
+
+export type NonRoomElement = WallElement | DoorElement | LabelElement;
 
 const WALL_OPTS = {
   stroke: INK,
@@ -20,16 +22,6 @@ const THIN_OPTS = {
   seed: 42,
 };
 
-const ROOM_OPTS = {
-  stroke: INK,
-  strokeWidth: 1.5,
-  roughness: 1,
-  bowing: 0.5,
-  fill: '#e8e8e8',
-  fillStyle: 'solid' as const,
-  seed: 42,
-};
-
 const canvasCache = new WeakMap<HTMLCanvasElement, RoughCanvas>();
 
 export function getRoughCanvas(canvas: HTMLCanvasElement): RoughCanvas {
@@ -44,7 +36,7 @@ export function getRoughCanvas(canvas: HTMLCanvasElement): RoughCanvas {
 export function drawElement(
   rc: RoughCanvas,
   ctx: CanvasRenderingContext2D,
-  el: MapElement,
+  el: NonRoomElement,
   selected: boolean,
 ): void {
   ctx.save();
@@ -89,11 +81,6 @@ export function drawElement(
       break;
     }
 
-    case 'room': {
-      rc.rectangle(el.x, el.y, el.width, el.height, ROOM_OPTS);
-      break;
-    }
-
     case 'label': {
       ctx.fillStyle = INK;
       ctx.font = '16px Georgia, serif';
@@ -114,7 +101,7 @@ export function drawElement(
   ctx.restore();
 }
 
-function drawSelectionOutline(ctx: CanvasRenderingContext2D, el: MapElement): void {
+function drawSelectionOutline(ctx: CanvasRenderingContext2D, el: NonRoomElement): void {
   const pad = 6;
   switch (el.type) {
     case 'wall': {
@@ -129,10 +116,6 @@ function drawSelectionOutline(ctx: CanvasRenderingContext2D, el: MapElement): vo
       ctx.beginPath();
       ctx.arc(el.x, el.y, el.width + pad, 0, Math.PI * 2);
       ctx.stroke();
-      break;
-    }
-    case 'room': {
-      ctx.strokeRect(el.x - pad, el.y - pad, el.width + pad * 2, el.height + pad * 2);
       break;
     }
     case 'label': {
