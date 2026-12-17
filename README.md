@@ -7,7 +7,7 @@ A hand-drawn, black-and-white dungeon map maker that runs entirely in the browse
 - **Hand-drawn aesthetic** — all shapes rendered with a sketchy, pencil-on-paper look via [Rough.js](https://roughjs.com)
 - **Wall tool** — click-drag to draw straight walls, snaps to grid
 - **Door tool** — click on a wall to place a door with swing arc
-- **Room tool** — drag rectangles for rooms and areas
+- **Room tool** — drag rectangles for rooms and areas; touching or overlapping rooms merge into one shared outline (boolean union), so connected rooms render as a single shape with no internal lines
 - **Select tool** — click to select, drag to move, Delete to remove
 - **Eraser tool** — click elements to delete them
 - **Pan & zoom** — scroll to zoom, middle-drag or space-drag to pan

@@ -1,9 +1,14 @@
 import { useMapStore } from '../core/store';
 import { drawGrid } from './grid';
 import { drawElement, getRoughCanvas } from './elements';
-import type { MapElement } from '../core/types';
+import { computeRoomComponents, drawRooms, type RoomComponent } from './rooms';
+import type { MapElement, RoomElement } from '../core/types';
 
 type OverlayFn = (ctx: CanvasRenderingContext2D) => void;
+
+function findRooms(elements: MapElement[]): RoomElement[] {
+  return elements.filter((e): e is RoomElement => e.type === 'room');
+}
 
 export class Renderer {
   private canvas: HTMLCanvasElement;
@@ -11,6 +16,8 @@ export class Renderer {
   private rafId: number = 0;
   private needsRender: boolean = true;
   private overlay: OverlayFn | null = null;
+  private roomCacheRef: MapElement[] | null = null;
+  private roomComponents: RoomComponent[] = [];
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -53,6 +60,15 @@ export class Renderer {
     this.rafId = requestAnimationFrame(() => this.loop());
   }
 
+  /** Union geometry is cached per elements-array reference: pan/zoom is free. */
+  private getRoomComponents(elements: MapElement[]): RoomComponent[] {
+    if (this.roomCacheRef !== elements) {
+      this.roomComponents = computeRoomComponents(findRooms(elements));
+      this.roomCacheRef = elements;
+    }
+    return this.roomComponents;
+  }
+
   render(): void {
     const { elements, camera, gridSize, selectedId } = useMapStore.getState();
     const dpr = window.devicePixelRatio || 1;
@@ -68,7 +84,9 @@ export class Renderer {
     this.ctx.scale(camera.zoom, camera.zoom);
 
     const rc = getRoughCanvas(this.canvas);
+    drawRooms(rc, this.ctx, this.getRoomComponents(elements), selectedId);
     for (const el of elements) {
+      if (el.type === 'room') continue;
       drawElement(rc, this.ctx, el, el.id === selectedId);
     }
 
@@ -153,7 +171,9 @@ export function renderToPNG(
   ctx.fillRect(minX, minY, width, height);
 
   const rc = getRoughCanvas(canvas);
+  drawRooms(rc, ctx, computeRoomComponents(findRooms(elements)), null);
   for (const el of elements) {
+    if (el.type === 'room') continue;
     drawElement(rc, ctx, el, false);
   }
 
