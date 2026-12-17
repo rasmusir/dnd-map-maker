@@ -28,6 +28,8 @@ export interface DoorElement extends BaseElement {
   width: number;
 }
 
+export type FloorType = 'wood' | 'cobble' | 'paved';
+
 export interface RoomElement extends BaseElement {
   type: 'room';
   x: number;
@@ -36,6 +38,8 @@ export interface RoomElement extends BaseElement {
   height: number;
   /** Optional label rendered at the room's center */
   label?: string;
+  /** Optional hand-drawn floor texture */
+  floor?: FloorType;
 }
 
 export interface LabelElement extends BaseElement {
