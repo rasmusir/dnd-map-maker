@@ -1,6 +1,7 @@
 import rough from 'roughjs';
 import type { RoughCanvas } from 'roughjs/bin/canvas';
 import type { DoorElement, LabelElement, WallElement } from '../core/types';
+import { hashString } from './sketch.ts';
 
 export const INK = '#1a1a1a';
 
@@ -9,8 +10,8 @@ export type NonRoomElement = WallElement | DoorElement | LabelElement;
 const WALL_OPTS = {
   stroke: INK,
   strokeWidth: 2.5,
-  roughness: 1.2,
-  bowing: 0.5,
+  roughness: 2.2,
+  bowing: 2,
   seed: 42,
 };
 
@@ -43,9 +44,17 @@ export function drawElement(
 
   switch (el.type) {
     case 'wall': {
-      rc.line(el.x1, el.y1, el.x2, el.y2, WALL_OPTS);
+      // Per-wall seed: each wall gets its own stable hand-drawn wobble.
+      // Seed must be >= 1 — rough.js treats 0 as "randomize every frame".
+      const seed = (hashString(el.id) % 99991) + 1;
+      rc.line(el.x1, el.y1, el.x2, el.y2, { ...WALL_OPTS, seed });
       // Second pass for a denser, pen-like stroke
-      rc.line(el.x1, el.y1, el.x2, el.y2, { ...WALL_OPTS, seed: 43, strokeWidth: 1.5 });
+      rc.line(el.x1, el.y1, el.x2, el.y2, {
+        ...WALL_OPTS,
+        seed: seed + 1,
+        strokeWidth: 1.5,
+        roughness: 1.8,
+      });
       break;
     }
 

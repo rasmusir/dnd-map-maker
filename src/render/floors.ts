@@ -1,111 +1,135 @@
 import type { FloorType, RoomElement } from '../core/types';
+import { hash2, hLinePoints, strokePoints, vLinePoints } from './sketch.ts';
 
 const STROKE = '#c4c4c4';
 
-/** Deterministic RNG so a room's texture is stable across frames and zoom. */
-function hashString(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  }
-  return h >>> 0;
+const mod2 = (n: number): number => ((n % 2) + 2) % 2;
+
+/*
+ * All layout functions below are pure functions of GLOBAL grid indices.
+ * A feature (plank row, seam, stone) therefore looks identical no matter
+ * which room draws it, so neighboring rooms with the same floor tile
+ * seamlessly across their shared edges.
+ */
+
+const PLANK_H = 18;
+const PLANK_W = 72;
+
+/** Global y of plank row boundary k; spacing varies between 10 and 26 units. */
+export function plankRowY(k: number): number {
+  return k * PLANK_H + (hash2(k, 0, 21) - 0.5) * 8;
 }
 
-function mulberry32(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+/** Global x of seam m within plank row k. */
+export function plankSeamX(k: number, m: number): number {
+  const offset = mod2(k) * (PLANK_W / 2) + hash2(k, 0, 22) * 20;
+  return m * PLANK_W + offset;
+}
+
+const PAVE_H = 22;
+const PAVE_W = 36;
+
+export function paveRowY(k: number): number {
+  return k * PAVE_H + (hash2(k, 0, 31) - 0.5) * 4;
+}
+
+export function paveSeamX(k: number, m: number): number {
+  const offset = mod2(k) * (PAVE_W / 2) + (hash2(k, 0, 32) - 0.5) * 6;
+  return m * PAVE_W + offset;
+}
+
+const COBBLE_SX = 22;
+const COBBLE_SY = 15;
+
+/** Global geometry of the cobblestone at column c, row r. */
+export function cobbleStone(c: number, r: number) {
+  return {
+    x: c * COBBLE_SX + COBBLE_SX / 2 + mod2(r) * (COBBLE_SX / 2) + (hash2(c, r, 11) - 0.5) * 4,
+    y: r * COBBLE_SY + COBBLE_SY / 2 + (hash2(c, r, 12) - 0.5) * 3,
+    rx: 9 + hash2(c, r, 13) * 2,
+    ry: 6 + hash2(c, r, 14) * 1.5,
+    rot: (hash2(c, r, 15) - 0.5) * 0.4,
   };
 }
 
-type Rand = () => number;
-
-/** One hand-drawn-ish stroke: jittered endpoints and a bowed midpoint. */
-function sketchLine(
-  ctx: CanvasRenderingContext2D,
-  rand: Rand,
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-  amp: number = 1.5,
-): void {
-  const j = () => (rand() - 0.5) * 2 * amp;
-  ctx.beginPath();
-  ctx.moveTo(x1 + j(), y1 + j());
-  ctx.quadraticCurveTo((x1 + x2) / 2 + j() * 1.5, (y1 + y2) / 2 + j() * 1.5, x2 + j(), y2 + j());
-  ctx.stroke();
-}
-
-function drawWood(ctx: CanvasRenderingContext2D, room: RoomElement, rand: Rand): void {
-  const plankH = 18;
-  const plankW = 72;
-  const bottom = room.y + room.height;
-  const right = room.x + room.width;
-
-  // Horizontal plank borders
-  for (let y = room.y + plankH; y < bottom; y += plankH) {
-    sketchLine(ctx, rand, room.x, y, right, y);
-  }
-
-  // Staggered vertical seams between planks
-  let row = 0;
-  for (let y = room.y; y < bottom; y += plankH, row++) {
-    const y2 = Math.min(y + plankH, bottom);
-    const offset = (row % 2) * (plankW / 2) + rand() * 12;
-    for (let x = room.x + offset; x < right; x += plankW) {
-      if (x <= room.x + 2) continue;
-      sketchLine(ctx, rand, x, y + 2, x, y2 - 2, 1);
-    }
-  }
-}
-
-function drawPaved(ctx: CanvasRenderingContext2D, room: RoomElement, rand: Rand): void {
-  const paveW = 36;
-  const paveH = 22;
-  const bottom = room.y + room.height;
-  const right = room.x + room.width;
-
-  let row = 0;
-  for (let y = room.y; y < bottom; y += paveH, row++) {
-    const y2 = Math.min(y + paveH, bottom);
-    if (y > room.y) {
-      sketchLine(ctx, rand, room.x, y, right, y);
-    }
-    const offset = (row % 2) * (paveW / 2);
-    for (let x = room.x + offset; x < right; x += paveW) {
-      if (x <= room.x + 2) continue;
-      sketchLine(ctx, rand, x, y + 1, x, y2 - 1, 1);
-    }
-  }
-}
-
-function drawCobble(ctx: CanvasRenderingContext2D, room: RoomElement, rand: Rand): void {
-  const rx = 9;
-  const ry = 6;
-  const sx = 22;
-  const sy = 15;
+function drawWood(ctx: CanvasRenderingContext2D, room: RoomElement): void {
   const right = room.x + room.width;
   const bottom = room.y + room.height;
+  const k0 = Math.floor(room.y / PLANK_H) - 1;
+  const k1 = Math.ceil(bottom / PLANK_H) + 1;
 
-  let row = 0;
-  for (let y = room.y + sy / 2; y < bottom; y += sy, row++) {
-    const offset = (row % 2) * (sx / 2);
-    for (let x = room.x + sx / 2 + offset; x < right + sx / 2; x += sx) {
-      ctx.beginPath();
-      ctx.ellipse(
-        x + (rand() - 0.5) * 3,
-        y + (rand() - 0.5) * 3,
-        rx + rand() * 1.5,
-        ry + rand() * 1.5,
-        (rand() - 0.5) * 0.3,
-        0,
-        Math.PI * 2,
+  for (let k = k0; k <= k1; k++) {
+    const y = plankRowY(k);
+    if (y > room.y && y < bottom) {
+      strokePoints(ctx, hLinePoints(y, room.x, right, { salt: 1000 + k, amp: 2.2 }));
+    }
+
+    const yTop = plankRowY(k);
+    const yBot = plankRowY(k + 1);
+    const m0 = Math.floor(room.x / PLANK_W) - 1;
+    const m1 = Math.ceil(right / PLANK_W) + 1;
+    for (let m = m0; m <= m1; m++) {
+      const x = plankSeamX(k, m);
+      if (x <= room.x + 2 || x >= right - 2) continue;
+      strokePoints(
+        ctx,
+        vLinePoints(x, Math.max(yTop + 2, room.y), Math.min(yBot - 2, bottom), {
+          salt: 2000 + k * 7 + m,
+          amp: 1.4,
+          step: 16,
+        }),
       );
+    }
+  }
+}
+
+function drawPaved(ctx: CanvasRenderingContext2D, room: RoomElement): void {
+  const right = room.x + room.width;
+  const bottom = room.y + room.height;
+  const k0 = Math.floor(room.y / PAVE_H) - 1;
+  const k1 = Math.ceil(bottom / PAVE_H) + 1;
+
+  for (let k = k0; k <= k1; k++) {
+    const y = paveRowY(k);
+    if (y > room.y && y < bottom) {
+      strokePoints(ctx, hLinePoints(y, room.x, right, { salt: 3000 + k, amp: 1.4 }));
+    }
+
+    const yTop = paveRowY(k);
+    const yBot = paveRowY(k + 1);
+    const m0 = Math.floor(room.x / PAVE_W) - 1;
+    const m1 = Math.ceil(right / PAVE_W) + 1;
+    for (let m = m0; m <= m1; m++) {
+      const x = paveSeamX(k, m);
+      if (x <= room.x + 2 || x >= right - 2) continue;
+      strokePoints(
+        ctx,
+        vLinePoints(x, Math.max(yTop + 1, room.y), Math.min(yBot - 1, bottom), {
+          salt: 4000 + k * 7 + m,
+          amp: 1,
+          step: 16,
+        }),
+      );
+    }
+  }
+}
+
+function drawCobble(ctx: CanvasRenderingContext2D, room: RoomElement): void {
+  const right = room.x + room.width;
+  const bottom = room.y + room.height;
+  const r0 = Math.floor(room.y / COBBLE_SY) - 1;
+  const r1 = Math.ceil(bottom / COBBLE_SY) + 1;
+  const c0 = Math.floor(room.x / COBBLE_SX) - 1;
+  const c1 = Math.ceil(right / COBBLE_SX) + 1;
+
+  for (let r = r0; r <= r1; r++) {
+    for (let c = c0; c <= c1; c++) {
+      const s = cobbleStone(c, r);
+      if (s.x + s.rx < room.x || s.x - s.rx > right || s.y + s.ry < room.y || s.y - s.ry > bottom) {
+        continue;
+      }
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y, s.rx, s.ry, s.rot, 0, Math.PI * 2);
       ctx.stroke();
     }
   }
@@ -115,7 +139,6 @@ function drawCobble(ctx: CanvasRenderingContext2D, room: RoomElement, rand: Rand
 export function drawFloorTexture(ctx: CanvasRenderingContext2D, room: RoomElement): void {
   const floor: FloorType | undefined = room.floor;
   if (!floor) return;
-  const rand = mulberry32(hashString(room.id));
 
   ctx.save();
   ctx.beginPath();
@@ -124,16 +147,17 @@ export function drawFloorTexture(ctx: CanvasRenderingContext2D, room: RoomElemen
   ctx.strokeStyle = STROKE;
   ctx.lineWidth = 1;
   ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
 
   switch (floor) {
     case 'wood':
-      drawWood(ctx, room, rand);
+      drawWood(ctx, room);
       break;
     case 'cobble':
-      drawCobble(ctx, room, rand);
+      drawCobble(ctx, room);
       break;
     case 'paved':
-      drawPaved(ctx, room, rand);
+      drawPaved(ctx, room);
       break;
   }
 
