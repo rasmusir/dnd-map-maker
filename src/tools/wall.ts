@@ -25,6 +25,11 @@ export function createWallTool(): Tool {
       ctx.requestRender();
     },
 
+    onCancel() {
+      start = null;
+      current = null;
+    },
+
     onPointerUp(_p, ctx) {
       if (!start || !current) return;
       if (start.x === current.x && start.y === current.y) {

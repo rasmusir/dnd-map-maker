@@ -3,16 +3,12 @@ import { distToSegment, pointInRect } from '../core/geometry';
 import type { MapElement, Point } from '../core/types';
 import type { Tool } from './types';
 
-const HIT_THRESHOLD = 10;
-
-function hitTest(el: MapElement, p: Point): boolean {
+function hitTest(el: MapElement, p: Point, threshold: number): boolean {
   switch (el.type) {
     case 'wall':
-      return (
-        distToSegment(p, { x: el.x1, y: el.y1 }, { x: el.x2, y: el.y2 }) < HIT_THRESHOLD
-      );
+      return distToSegment(p, { x: el.x1, y: el.y1 }, { x: el.x2, y: el.y2 }) < threshold;
     case 'door':
-      return Math.hypot(p.x - el.x, p.y - el.y) < el.width / 2 + HIT_THRESHOLD;
+      return Math.hypot(p.x - el.x, p.y - el.y) < el.width / 2 + threshold;
     case 'room':
       return pointInRect(p, el.x, el.y, el.width, el.height);
     case 'label': {
@@ -22,11 +18,11 @@ function hitTest(el: MapElement, p: Point): boolean {
   }
 }
 
-function topmostAt(p: Point): MapElement | null {
+function topmostAt(p: Point, threshold: number): MapElement | null {
   const { elements } = useMapStore.getState();
   // Search in reverse so the most recently added element wins
   for (let i = elements.length - 1; i >= 0; i--) {
-    if (hitTest(elements[i], p)) return elements[i];
+    if (hitTest(elements[i], p, threshold)) return elements[i];
   }
   return null;
 }
@@ -38,9 +34,9 @@ export function createSelectTool(): Tool {
     name: 'select',
     cursor: 'default',
 
-    onPointerDown(p, ctx) {
+    onPointerDown(p, ctx, event) {
       const world = ctx.screenToWorld(p);
-      const hit = topmostAt(world);
+      const hit = topmostAt(world, ctx.getHitThreshold(event));
       const store = useMapStore.getState();
 
       if (hit) {
@@ -99,6 +95,10 @@ export function createSelectTool(): Tool {
     onPointerUp(_p, ctx) {
       dragging = null;
       ctx.requestRender();
+    },
+
+    onCancel() {
+      dragging = null;
     },
 
     onKeyDown(event) {

@@ -1,16 +1,14 @@
 import { useMapStore } from '../core/store';
 import { distToSegment, pointInRect } from '../core/geometry';
 import type { MapElement, Point } from '../core/types';
-import type { Tool } from './types';
+import type { Tool, ToolContext } from './types';
 
-const HIT_THRESHOLD = 10;
-
-function hitTest(el: MapElement, p: Point): boolean {
+function hitTest(el: MapElement, p: Point, threshold: number): boolean {
   switch (el.type) {
     case 'wall':
-      return distToSegment(p, { x: el.x1, y: el.y1 }, { x: el.x2, y: el.y2 }) < HIT_THRESHOLD;
+      return distToSegment(p, { x: el.x1, y: el.y1 }, { x: el.x2, y: el.y2 }) < threshold;
     case 'door':
-      return Math.hypot(p.x - el.x, p.y - el.y) < el.width / 2 + HIT_THRESHOLD;
+      return Math.hypot(p.x - el.x, p.y - el.y) < el.width / 2 + threshold;
     case 'room':
       return pointInRect(p, el.x, el.y, el.width, el.height);
     case 'label': {
@@ -21,37 +19,41 @@ function hitTest(el: MapElement, p: Point): boolean {
 }
 
 export function createEraserTool(): Tool {
+  let erasing = false;
+
+  function eraseAt(p: Point, ctx: ToolContext, event: PointerEvent): void {
+    const world = ctx.screenToWorld(p);
+    const threshold = ctx.getHitThreshold(event);
+    const { elements } = useMapStore.getState();
+    for (let i = elements.length - 1; i >= 0; i--) {
+      if (hitTest(elements[i], world, threshold)) {
+        useMapStore.getState().removeElement(elements[i].id);
+        break;
+      }
+    }
+  }
+
   return {
     name: 'eraser',
     cursor: 'not-allowed',
 
-    onPointerDown(p, ctx) {
-      const world = ctx.screenToWorld(p);
-      const { elements } = useMapStore.getState();
-      for (let i = elements.length - 1; i >= 0; i--) {
-        if (hitTest(elements[i], world)) {
-          useMapStore.getState().removeElement(elements[i].id);
-          break;
-        }
-      }
+    onPointerDown(p, ctx, event) {
+      erasing = true;
+      eraseAt(p, ctx, event);
       ctx.requestRender();
     },
 
-    onPointerMove(p, ctx) {
-      // Support drag-to-erase
-      if (p.x === 0 && p.y === 0) return;
-      const world = ctx.screenToWorld(p);
-      const { elements } = useMapStore.getState();
-      for (let i = elements.length - 1; i >= 0; i--) {
-        if (hitTest(elements[i], world)) {
-          useMapStore.getState().removeElement(elements[i].id);
-          break;
-        }
-      }
+    onPointerMove(p, ctx, event) {
+      if (!erasing) return;
+      eraseAt(p, ctx, event);
     },
 
     onPointerUp() {
-      // Nothing
+      erasing = false;
+    },
+
+    onCancel() {
+      erasing = false;
     },
   };
 }

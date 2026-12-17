@@ -27,7 +27,8 @@ app.appendChild(canvasContainer);
 // Help hint
 const hint = document.createElement('div');
 hint.className = 'help-hint';
-hint.textContent = 'Scroll to zoom • Space+drag to pan • V/W/D/R/E for tools';
+hint.textContent =
+  'One finger to draw • Pinch to zoom • Two-finger drag to pan • Scroll/Space+drag on desktop';
 app.appendChild(hint);
 
 // Boot

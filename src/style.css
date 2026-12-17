@@ -192,3 +192,35 @@ body {
   border-radius: 4px;
   pointer-events: none;
 }
+
+/* --- Touch devices --- */
+.menu,
+.toolbar {
+  touch-action: manipulation;
+}
+
+@media (pointer: coarse) {
+  .tool-button {
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+
+  .tool-shortcut {
+    display: none;
+  }
+
+  .menu-button {
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+
+  .map-name-input,
+  .slot-select {
+    padding: 10px;
+    font-size: 16px;
+  }
+
+  .help-hint {
+    font-size: 12px;
+  }
+}

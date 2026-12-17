@@ -25,6 +25,11 @@ export function createRoomTool(): Tool {
       ctx.requestRender();
     },
 
+    onCancel() {
+      start = null;
+      current = null;
+    },
+
     onPointerUp(_p, ctx) {
       if (!start || !current) return;
       const x = Math.min(start.x, current.x);

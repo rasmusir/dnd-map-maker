@@ -4,19 +4,18 @@ import type { Point } from '../core/types';
 import type { Tool } from './types';
 
 const DOOR_WIDTH = 30;
-const HIT_THRESHOLD = 15;
 
 export function createDoorTool(): Tool {
   let hoverPos: Point | null = null;
 
-  function findWall(p: Point) {
+  function findWall(p: Point, threshold: number) {
     const { elements } = useMapStore.getState();
     let best: { id: string; point: Point; angle: number; distance: number } | null = null;
 
     for (const el of elements) {
       if (el.type !== 'wall') continue;
       const result = closestPointOnSegment(p, { x: el.x1, y: el.y1 }, { x: el.x2, y: el.y2 });
-      if (result.distance < HIT_THRESHOLD && (!best || result.distance < best.distance)) {
+      if (result.distance < threshold && (!best || result.distance < best.distance)) {
         const angle = Math.atan2(el.y2 - el.y1, el.x2 - el.x1);
         best = { id: el.id, point: result.point, angle, distance: result.distance };
       }
@@ -28,9 +27,9 @@ export function createDoorTool(): Tool {
     name: 'door',
     cursor: 'copy',
 
-    onPointerDown(p, ctx) {
+    onPointerDown(p, ctx, event) {
       const world = ctx.screenToWorld(p);
-      const hit = findWall(world);
+      const hit = findWall(world, ctx.getHitThreshold(event));
       if (hit) {
         useMapStore.getState().addElement({
           id: generateId(),
@@ -43,15 +42,19 @@ export function createDoorTool(): Tool {
       }
     },
 
-    onPointerMove(p, ctx) {
+    onPointerMove(p, ctx, event) {
       const world = ctx.screenToWorld(p);
-      const hit = findWall(world);
+      const hit = findWall(world, ctx.getHitThreshold(event));
       hoverPos = hit ? hit.point : null;
       ctx.requestRender();
     },
 
     onPointerUp() {
       // Nothing — doors are placed on pointer down
+    },
+
+    onCancel() {
+      hoverPos = null;
     },
 
     drawPreview(canvasCtx) {

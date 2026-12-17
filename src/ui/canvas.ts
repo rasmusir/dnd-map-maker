@@ -1,6 +1,6 @@
 import { useMapStore } from '../core/store';
 import { Renderer } from '../render/renderer';
-import type { Point, ToolType } from '../core/types';
+import type { Camera, Point, ToolType } from '../core/types';
 import type { Tool, ToolContext } from '../tools/types';
 import { createWallTool } from '../tools/wall';
 import { createDoorTool } from '../tools/door';
@@ -16,6 +16,15 @@ const tools: Record<ToolType, Tool> = {
   eraser: createEraserTool(),
 };
 
+const MIN_ZOOM = 0.25;
+const MAX_ZOOM = 4;
+
+interface PinchGesture {
+  startDist: number;
+  startMid: Point;
+  startCamera: Camera;
+}
+
 export class CanvasController {
   private canvas: HTMLCanvasElement;
   private renderer: Renderer;
@@ -23,13 +32,14 @@ export class CanvasController {
   private lastPanPoint: Point = { x: 0, y: 0 };
   private spaceDown: boolean = false;
   private activePointerId: number | null = null;
-  private isDragging: boolean = false;
+  private pointers = new Map<number, Point>();
+  private gesture: PinchGesture | null = null;
+  private suppressTool = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.renderer = new Renderer(canvas);
 
-    // Wire the active tool's preview into the render loop
     this.renderer.setOverlay((ctx) => {
       this.tool.drawPreview?.(ctx);
     });
@@ -46,6 +56,10 @@ export class CanvasController {
       screenToWorld: (p) => this.screenToWorld(p),
       gridSize: useMapStore.getState().gridSize,
       requestRender: () => this.renderer.requestRender(),
+      getHitThreshold: (event) => {
+        const base = event.pointerType === 'touch' ? 28 : 10;
+        return base / useMapStore.getState().camera.zoom;
+      },
     };
   }
 
@@ -62,6 +76,7 @@ export class CanvasController {
     this.canvas.addEventListener('pointerdown', (e) => this.onPointerDown(e));
     this.canvas.addEventListener('pointermove', (e) => this.onPointerMove(e));
     this.canvas.addEventListener('pointerup', (e) => this.onPointerUp(e));
+    this.canvas.addEventListener('pointercancel', (e) => this.onPointerUp(e));
     this.canvas.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
     window.addEventListener('keyup', (e) => this.onKeyUp(e));
@@ -73,7 +88,9 @@ export class CanvasController {
   }
 
   private onPointerDown(e: PointerEvent): void {
-    if (e.button === 1 || (e.button === 0 && this.spaceDown)) {
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (e.pointerType === 'mouse' && (e.button === 1 || (e.button === 0 && this.spaceDown))) {
       this.isPanning = true;
       this.lastPanPoint = { x: e.clientX, y: e.clientY };
       this.canvas.style.cursor = 'grabbing';
@@ -82,15 +99,53 @@ export class CanvasController {
       return;
     }
 
-    if (e.button !== 0) return;
-
-    this.activePointerId = e.pointerId;
-    this.isDragging = true;
     this.canvas.setPointerCapture(e.pointerId);
-    this.tool.onPointerDown({ x: e.clientX, y: e.clientY }, this.ctx, e);
+
+    if (this.pointers.size === 2) {
+      const [a, b] = [...this.pointers.values()];
+      this.gesture = {
+        startDist: Math.max(Math.hypot(b.x - a.x, b.y - a.y), 1),
+        startMid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+        startCamera: { ...useMapStore.getState().camera },
+      };
+      this.suppressTool = true;
+      this.activePointerId = null;
+      this.tool.onCancel?.();
+      this.renderer.requestRender();
+      return;
+    }
+
+    if (this.pointers.size === 1 && !this.suppressTool && e.button === 0) {
+      this.activePointerId = e.pointerId;
+      this.tool.onPointerDown({ x: e.clientX, y: e.clientY }, this.ctx, e);
+    }
   }
 
   private onPointerMove(e: PointerEvent): void {
+    if (this.pointers.has(e.pointerId)) {
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    if (this.gesture && this.pointers.size >= 2) {
+      const [a, b] = [...this.pointers.values()];
+      const dist = Math.hypot(b.x - a.x, b.y - a.y);
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const { startDist, startMid, startCamera } = this.gesture;
+      const rect = this.canvas.getBoundingClientRect();
+      const newZoom = Math.min(
+        MAX_ZOOM,
+        Math.max(MIN_ZOOM, startCamera.zoom * (dist / startDist)),
+      );
+      const worldX = (startMid.x - rect.left - startCamera.x) / startCamera.zoom;
+      const worldY = (startMid.y - rect.top - startCamera.y) / startCamera.zoom;
+      useMapStore.getState().setCamera({
+        x: mid.x - rect.left - worldX * newZoom,
+        y: mid.y - rect.top - worldY * newZoom,
+        zoom: newZoom,
+      });
+      return;
+    }
+
     if (this.isPanning) {
       const { camera, setCamera } = useMapStore.getState();
       const dx = e.clientX - this.lastPanPoint.x;
@@ -100,12 +155,26 @@ export class CanvasController {
       return;
     }
 
-    if (this.activePointerId === e.pointerId || this.isDragging) {
+    const isActivePointer = this.activePointerId === e.pointerId && !this.suppressTool;
+    const isHoverMouse = e.pointerType === 'mouse' && this.activePointerId === null;
+    if (isActivePointer || isHoverMouse) {
       this.tool.onPointerMove({ x: e.clientX, y: e.clientY }, this.ctx, e);
     }
   }
 
   private onPointerUp(e: PointerEvent): void {
+    this.pointers.delete(e.pointerId);
+
+    if (this.gesture) {
+      if (this.pointers.size < 2) this.gesture = null;
+      if (this.pointers.size === 0) this.suppressTool = false;
+      return;
+    }
+    if (this.suppressTool) {
+      if (this.pointers.size === 0) this.suppressTool = false;
+      return;
+    }
+
     if (this.isPanning) {
       this.isPanning = false;
       this.canvas.style.cursor = this.tool.cursor;
@@ -114,7 +183,6 @@ export class CanvasController {
 
     if (this.activePointerId === e.pointerId) {
       this.activePointerId = null;
-      this.isDragging = false;
       this.tool.onPointerUp({ x: e.clientX, y: e.clientY }, this.ctx, e);
     }
   }
@@ -127,7 +195,7 @@ export class CanvasController {
     const mouseY = e.clientY - rect.top;
 
     const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
-    const newZoom = Math.min(4, Math.max(0.25, camera.zoom * zoomFactor));
+    const newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, camera.zoom * zoomFactor));
 
     const worldX = (mouseX - camera.x) / camera.zoom;
     const worldY = (mouseY - camera.y) / camera.zoom;
