@@ -22,6 +22,10 @@ interface MapState {
 
   addElement: (el: MapElement) => void;
   updateElement: (id: string, updates: Partial<MapElement>) => void;
+  /** Update without pushing history — used during drags, after checkpoint() */
+  updateElementTransient: (id: string, updates: Partial<MapElement>) => void;
+  /** Push the current elements onto the undo stack (once per drag gesture) */
+  checkpoint: () => void;
   removeElement: (id: string) => void;
   setElements: (els: MapElement[]) => void;
 
@@ -65,6 +69,23 @@ export const useMapStore = create<MapState>((set, get) => ({
       elements: elements.map((el) =>
         el.id === id ? ({ ...el, ...updates } as MapElement) : el,
       ),
+      past: [...past.slice(-49), snapshot(elements)],
+      future: [],
+    });
+  },
+
+  updateElementTransient: (id, updates) => {
+    const { elements } = get();
+    set({
+      elements: elements.map((el) =>
+        el.id === id ? ({ ...el, ...updates } as MapElement) : el,
+      ),
+    });
+  },
+
+  checkpoint: () => {
+    const { elements, past } = get();
+    set({
       past: [...past.slice(-49), snapshot(elements)],
       future: [],
     });
