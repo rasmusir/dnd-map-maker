@@ -107,6 +107,7 @@ export function renderToPNG(
   elements: MapElement[],
   gridSize: number,
   padding: number = 40,
+  includeLabels: boolean = true,
 ): string {
   let minX = Infinity;
   let minY = Infinity;
@@ -171,9 +172,10 @@ export function renderToPNG(
   ctx.fillRect(minX, minY, width, height);
 
   const rc = getRoughCanvas(canvas);
-  drawRooms(rc, ctx, computeRoomComponents(findRooms(elements)), null);
+  drawRooms(rc, ctx, computeRoomComponents(findRooms(elements)), null, includeLabels);
   for (const el of elements) {
     if (el.type === 'room') continue;
+    if (el.type === 'label' && !includeLabels) continue;
     drawElement(rc, ctx, el, false);
   }
 

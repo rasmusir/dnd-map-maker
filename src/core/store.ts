@@ -10,12 +10,14 @@ interface MapState {
   tool: ToolType;
   camera: Camera;
   gridSize: number;
+  snapEnabled: boolean;
   selectedId: string | null;
   mapName: string;
   past: HistoryEntry[];
   future: HistoryEntry[];
 
   setTool: (tool: ToolType) => void;
+  setSnapEnabled: (enabled: boolean) => void;
   setCamera: (camera: Camera) => void;
   setSelectedId: (id: string | null) => void;
   setMapName: (name: string) => void;
@@ -44,12 +46,14 @@ export const useMapStore = create<MapState>((set, get) => ({
   tool: 'select',
   camera: { x: 0, y: 0, zoom: 1 },
   gridSize: 40,
+  snapEnabled: true,
   selectedId: null,
   mapName: 'Untitled Map',
   past: [],
   future: [],
 
   setTool: (tool) => set({ tool, selectedId: null }),
+  setSnapEnabled: (snapEnabled) => set({ snapEnabled }),
   setCamera: (camera) => set({ camera }),
   setSelectedId: (selectedId) => set({ selectedId }),
   setMapName: (mapName) => set({ mapName }),

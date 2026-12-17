@@ -55,6 +55,20 @@ export function createToolbar(container: HTMLElement): void {
   redoBtn.addEventListener('click', () => useMapStore.getState().redo());
   toolbar.appendChild(redoBtn);
 
+  const snapSeparator = document.createElement('div');
+  snapSeparator.className = 'toolbar-separator';
+  toolbar.appendChild(snapSeparator);
+
+  const snapBtn = document.createElement('button');
+  snapBtn.className = 'tool-button';
+  snapBtn.title = 'Toggle grid snapping';
+  snapBtn.innerHTML = '<span class="tool-icon">🧲</span><span class="tool-label">Snap</span>';
+  snapBtn.addEventListener('click', () => {
+    const store = useMapStore.getState();
+    store.setSnapEnabled(!store.snapEnabled);
+  });
+  toolbar.appendChild(snapBtn);
+
   container.appendChild(toolbar);
 
   // Sync active state with store
@@ -64,5 +78,6 @@ export function createToolbar(container: HTMLElement): void {
     });
     undoBtn.classList.toggle('disabled', !state.canUndo());
     redoBtn.classList.toggle('disabled', !state.canRedo());
+    snapBtn.classList.toggle('active', state.snapEnabled);
   });
 }

@@ -1,4 +1,5 @@
 import { useMapStore } from '../core/store';
+import { snapToGrid } from '../core/geometry';
 import { Renderer } from '../render/renderer';
 import type { Camera, Point, ToolType } from '../core/types';
 import type { Tool, ToolContext } from '../tools/types';
@@ -54,7 +55,10 @@ export class CanvasController {
   private get ctx(): ToolContext {
     return {
       screenToWorld: (p) => this.screenToWorld(p),
-      gridSize: useMapStore.getState().gridSize,
+      snapPoint: (p) => {
+        const state = useMapStore.getState();
+        return state.snapEnabled ? snapToGrid(p, state.gridSize) : p;
+      },
       requestRender: () => this.renderer.requestRender(),
       getHitThreshold: (event) => {
         const base = event.pointerType === 'touch' ? 28 : 10;

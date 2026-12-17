@@ -34,6 +34,8 @@ export interface RoomElement extends BaseElement {
   y: number;
   width: number;
   height: number;
+  /** Optional label rendered at the room's center */
+  label?: string;
 }
 
 export interface LabelElement extends BaseElement {

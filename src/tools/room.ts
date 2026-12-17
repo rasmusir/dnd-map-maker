@@ -1,5 +1,5 @@
 import { useMapStore } from '../core/store';
-import { snapToGrid, generateId } from '../core/geometry';
+import { generateId } from '../core/geometry';
 import type { Point } from '../core/types';
 import type { Tool } from './types';
 
@@ -13,7 +13,7 @@ export function createRoomTool(): Tool {
 
     onPointerDown(p, ctx) {
       const world = ctx.screenToWorld(p);
-      start = snapToGrid(world, ctx.gridSize);
+      start = ctx.snapPoint(world);
       current = start;
       ctx.requestRender();
     },
@@ -21,7 +21,7 @@ export function createRoomTool(): Tool {
     onPointerMove(p, ctx) {
       if (!start) return;
       const world = ctx.screenToWorld(p);
-      current = snapToGrid(world, ctx.gridSize);
+      current = ctx.snapPoint(world);
       ctx.requestRender();
     },
 

@@ -36,6 +36,7 @@ export function drawRooms(
   ctx: CanvasRenderingContext2D,
   components: RoomComponent[],
   selectedId: string | null,
+  showLabels: boolean = true,
 ): void {
   ctx.save();
   ctx.fillStyle = FILL;
@@ -56,6 +57,23 @@ export function drawRooms(
         rc.polygon(loop.map((p) => [p.x, p.y] as [number, number]), OUTLINE_OPTS);
       }
     }
+  }
+
+  if (showLabels) {
+    ctx.save();
+    ctx.fillStyle = INK;
+    ctx.font = '16px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const comp of components) {
+      for (const r of comp.rooms) {
+        const text = r.label?.trim();
+        if (!text) continue;
+        // maxWidth condenses long labels instead of overflowing the room
+        ctx.fillText(text, r.x + r.width / 2, r.y + r.height / 2, Math.max(r.width - 12, 24));
+      }
+    }
+    ctx.restore();
   }
 
   if (selectedId) {
