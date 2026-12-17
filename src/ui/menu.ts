@@ -1,0 +1,185 @@
+import { useMapStore } from '../core/store';
+import { renderToPNG } from '../render/renderer';
+import {
+  listSlots,
+  saveToSlot,
+  loadFromSlot,
+  deleteSlot,
+  exportJSON,
+  importJSON,
+} from '../core/storage';
+import type { MapData } from '../core/types';
+
+function getCurrentMapData(): MapData {
+  const { elements, gridSize, mapName } = useMapStore.getState();
+  return {
+    version: 1,
+    name: mapName,
+    gridSize,
+    elements: JSON.parse(JSON.stringify(elements)),
+  };
+}
+
+function loadMapData(data: MapData): void {
+  const store = useMapStore.getState();
+  store.setMapName(data.name);
+  store.setElements(data.elements);
+}
+
+export function createMenu(container: HTMLElement): void {
+  const menu = document.createElement('div');
+  menu.className = 'menu';
+
+  // Map name input
+  const nameInput = document.createElement('input');
+  nameInput.type = 'text';
+  nameInput.className = 'map-name-input';
+  nameInput.value = useMapStore.getState().mapName;
+  nameInput.placeholder = 'Map name';
+  nameInput.addEventListener('input', () => {
+    useMapStore.getState().setMapName(nameInput.value);
+  });
+  menu.appendChild(nameInput);
+
+  useMapStore.subscribe((state) => {
+    if (nameInput.value !== state.mapName) {
+      nameInput.value = state.mapName;
+    }
+  });
+
+  // Save button
+  const saveBtn = createButton('Save', () => {
+    const name = useMapStore.getState().mapName;
+    saveToSlot(name, getCurrentMapData());
+    showToast(`Saved "${name}"`);
+    refreshSlots();
+  });
+  menu.appendChild(saveBtn);
+
+  // Load button + slot dropdown
+  const loadWrapper = document.createElement('div');
+  loadWrapper.className = 'menu-group';
+
+  const slotSelect = document.createElement('select');
+  slotSelect.className = 'slot-select';
+
+  const loadBtn = createButton('Load', () => {
+    const name = slotSelect.value;
+    if (!name) return;
+    const data = loadFromSlot(name);
+    if (data) {
+      loadMapData(data);
+      showToast(`Loaded "${name}"`);
+    }
+  });
+
+  const deleteBtn = createButton('✕', () => {
+    const name = slotSelect.value;
+    if (!name) return;
+    deleteSlot(name);
+    showToast(`Deleted "${name}"`);
+    refreshSlots();
+  });
+  deleteBtn.classList.add('btn-danger');
+
+  function refreshSlots(): void {
+    const slots = listSlots();
+    slotSelect.innerHTML = '';
+    if (slots.length === 0) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = '(no saved maps)';
+      slotSelect.appendChild(opt);
+    } else {
+      for (const slot of slots) {
+        const opt = document.createElement('option');
+        opt.value = slot.name;
+        opt.textContent = slot.name;
+        slotSelect.appendChild(opt);
+      }
+    }
+  }
+
+  refreshSlots();
+
+  loadWrapper.appendChild(slotSelect);
+  loadWrapper.appendChild(loadBtn);
+  loadWrapper.appendChild(deleteBtn);
+  menu.appendChild(loadWrapper);
+
+  // Export PNG
+  const pngBtn = createButton('Export PNG', () => {
+    const { elements, gridSize, mapName } = useMapStore.getState();
+    const dataUrl = renderToPNG(elements, gridSize);
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `${mapName.replace(/[^a-z0-9]/gi, '-').toLowerCase()}.png`;
+    a.click();
+    showToast('PNG downloaded');
+  });
+  menu.appendChild(pngBtn);
+
+  // Export JSON
+  const exportBtn = createButton('Export JSON', () => {
+    exportJSON(getCurrentMapData());
+    showToast('JSON downloaded');
+  });
+  menu.appendChild(exportBtn);
+
+  // Import JSON
+  const importBtn = createButton('Import JSON', () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    input.addEventListener('change', async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      try {
+        const data = await importJSON(file);
+        loadMapData(data);
+        showToast(`Imported "${data.name}"`);
+      } catch {
+        showToast('Failed to import file');
+      }
+    });
+    input.click();
+  });
+  menu.appendChild(importBtn);
+
+  // Clear button
+  const clearBtn = createButton('Clear', () => {
+    if (confirm('Clear the entire map? This cannot be undone.')) {
+      useMapStore.getState().setElements([]);
+      showToast('Map cleared');
+    }
+  });
+  clearBtn.classList.add('btn-danger');
+  menu.appendChild(clearBtn);
+
+  container.appendChild(menu);
+}
+
+function createButton(label: string, onClick: () => void): HTMLButtonElement {
+  const btn = document.createElement('button');
+  btn.className = 'menu-button';
+  btn.textContent = label;
+  btn.addEventListener('click', onClick);
+  return btn;
+}
+
+let toastTimeout: ReturnType<typeof setTimeout> | null = null;
+
+function showToast(message: string): void {
+  let toast = document.querySelector('.toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.className = 'toast';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = message;
+  toast.classList.add('visible');
+  if (toastTimeout) clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => {
+    toast?.classList.remove('visible');
+  }, 2000);
+}
