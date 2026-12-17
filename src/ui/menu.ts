@@ -8,7 +8,7 @@ import {
   exportJSON,
   importJSON,
 } from '../core/storage';
-import type { MapData, MapElement } from '../core/types';
+import type { FloorType, MapData, MapElement } from '../core/types';
 
 function getCurrentMapData(): MapData {
   const { elements, gridSize, mapName } = useMapStore.getState();
@@ -57,6 +57,23 @@ export function createMenu(container: HTMLElement): void {
   labelInput.placeholder = 'Room label (optional)';
   labelInput.style.width = '150px';
   labelGroup.appendChild(labelInput);
+
+  const floorSelect = document.createElement('select');
+  floorSelect.className = 'slot-select';
+  floorSelect.title = 'Floor texture';
+  floorSelect.style.maxWidth = '130px';
+  for (const [value, text] of [
+    ['', 'No texture'],
+    ['wood', 'Wood floor'],
+    ['cobble', 'Cobblestone'],
+    ['paved', 'Paved stone'],
+  ]) {
+    const opt = document.createElement('option');
+    opt.value = value;
+    opt.textContent = text;
+    floorSelect.appendChild(opt);
+  }
+  labelGroup.appendChild(floorSelect);
   menu.appendChild(labelGroup);
 
   let editingRoomId: string | null = null;
@@ -74,6 +91,17 @@ export function createMenu(container: HTMLElement): void {
     if (room && document.activeElement !== labelInput) {
       labelInput.value = room.label ?? '';
     }
+    if (room && document.activeElement !== floorSelect) {
+      floorSelect.value = room.floor ?? '';
+    }
+  });
+
+  floorSelect.addEventListener('change', () => {
+    const store = useMapStore.getState();
+    if (!editingRoomId) return;
+    store.updateElement(editingRoomId, {
+      floor: floorSelect.value === '' ? undefined : (floorSelect.value as FloorType),
+    } as Partial<MapElement>);
   });
 
   labelInput.addEventListener('input', () => {
@@ -86,6 +114,25 @@ export function createMenu(container: HTMLElement): void {
     store.updateElementTransient(editingRoomId, {
       label: labelInput.value,
     } as Partial<MapElement>);
+  });
+
+  // Delete button — visible whenever any element is selected
+  const deleteGroup = document.createElement('div');
+  deleteGroup.className = 'menu-group';
+  deleteGroup.style.display = 'none';
+  const deleteSelectedBtn = createButton('Delete', () => {
+    const store = useMapStore.getState();
+    if (store.selectedId) {
+      store.removeElement(store.selectedId);
+      showToast('Deleted');
+    }
+  });
+  deleteSelectedBtn.classList.add('btn-danger');
+  deleteGroup.appendChild(deleteSelectedBtn);
+  menu.appendChild(deleteGroup);
+
+  useMapStore.subscribe((state) => {
+    deleteGroup.style.display = state.selectedId ? 'flex' : 'none';
   });
 
   // Save button

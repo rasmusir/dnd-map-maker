@@ -1,6 +1,7 @@
 import type { RoughCanvas } from 'roughjs/bin/canvas';
 import type { Point, RoomElement } from '../core/types';
 import { connectedComponents, unionBoundaryLoops, type Rect } from './roomUnion';
+import { drawFloorTexture } from './floors';
 import { INK } from './elements';
 
 export interface RoomComponent {
@@ -46,6 +47,13 @@ export function drawRooms(
     }
   }
   ctx.restore();
+
+  // Floor textures sit above the fill and below the outlines
+  for (const comp of components) {
+    for (const r of comp.rooms) {
+      drawFloorTexture(ctx, r);
+    }
+  }
 
   for (const comp of components) {
     if (comp.loops.length === 0) {
