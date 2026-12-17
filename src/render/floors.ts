@@ -17,12 +17,12 @@ const PLANK_W = 72;
 
 /** Global y of plank row boundary k; spacing varies between 10 and 26 units. */
 export function plankRowY(k: number): number {
-  return k * PLANK_H + (hash2(k, 0, 21) - 0.5) * 8;
+  return k * PLANK_H + (hash2(k, 0, 21) - 0.5) * 5;
 }
 
 /** Global x of seam m within plank row k. */
 export function plankSeamX(k: number, m: number): number {
-  const offset = mod2(k) * (PLANK_W / 2) + hash2(k, 0, 22) * 20;
+  const offset = mod2(k) * (PLANK_W / 2) + hash2(k, 0, 22) * 12;
   return m * PLANK_W + offset;
 }
 
@@ -30,11 +30,11 @@ const PAVE_H = 22;
 const PAVE_W = 36;
 
 export function paveRowY(k: number): number {
-  return k * PAVE_H + (hash2(k, 0, 31) - 0.5) * 4;
+  return k * PAVE_H + (hash2(k, 0, 31) - 0.5) * 2.5;
 }
 
 export function paveSeamX(k: number, m: number): number {
-  const offset = mod2(k) * (PAVE_W / 2) + (hash2(k, 0, 32) - 0.5) * 6;
+  const offset = mod2(k) * (PAVE_W / 2) + (hash2(k, 0, 32) - 0.5) * 4;
   return m * PAVE_W + offset;
 }
 
@@ -44,11 +44,11 @@ const COBBLE_SY = 15;
 /** Global geometry of the cobblestone at column c, row r. */
 export function cobbleStone(c: number, r: number) {
   return {
-    x: c * COBBLE_SX + COBBLE_SX / 2 + mod2(r) * (COBBLE_SX / 2) + (hash2(c, r, 11) - 0.5) * 4,
-    y: r * COBBLE_SY + COBBLE_SY / 2 + (hash2(c, r, 12) - 0.5) * 3,
-    rx: 9 + hash2(c, r, 13) * 2,
-    ry: 6 + hash2(c, r, 14) * 1.5,
-    rot: (hash2(c, r, 15) - 0.5) * 0.4,
+    x: c * COBBLE_SX + COBBLE_SX / 2 + mod2(r) * (COBBLE_SX / 2) + (hash2(c, r, 11) - 0.5) * 2.5,
+    y: r * COBBLE_SY + COBBLE_SY / 2 + (hash2(c, r, 12) - 0.5) * 2,
+    rx: 9 + hash2(c, r, 13) * 1.5,
+    ry: 6 + hash2(c, r, 14) * 1,
+    rot: (hash2(c, r, 15) - 0.5) * 0.25,
   };
 }
 
@@ -61,7 +61,7 @@ function drawWood(ctx: CanvasRenderingContext2D, room: RoomElement): void {
   for (let k = k0; k <= k1; k++) {
     const y = plankRowY(k);
     if (y > room.y && y < bottom) {
-      strokePoints(ctx, hLinePoints(y, room.x, right, { salt: 1000 + k, amp: 2.2 }));
+      strokePoints(ctx, hLinePoints(y, room.x, right, { salt: 1000 + k, amp: 1.2 }));
     }
 
     const yTop = plankRowY(k);
@@ -75,7 +75,7 @@ function drawWood(ctx: CanvasRenderingContext2D, room: RoomElement): void {
         ctx,
         vLinePoints(x, Math.max(yTop + 2, room.y), Math.min(yBot - 2, bottom), {
           salt: 2000 + k * 7 + m,
-          amp: 1.4,
+          amp: 0.8,
           step: 16,
         }),
       );
@@ -92,7 +92,7 @@ function drawPaved(ctx: CanvasRenderingContext2D, room: RoomElement): void {
   for (let k = k0; k <= k1; k++) {
     const y = paveRowY(k);
     if (y > room.y && y < bottom) {
-      strokePoints(ctx, hLinePoints(y, room.x, right, { salt: 3000 + k, amp: 1.4 }));
+      strokePoints(ctx, hLinePoints(y, room.x, right, { salt: 3000 + k, amp: 0.9 }));
     }
 
     const yTop = paveRowY(k);
@@ -106,7 +106,7 @@ function drawPaved(ctx: CanvasRenderingContext2D, room: RoomElement): void {
         ctx,
         vLinePoints(x, Math.max(yTop + 1, room.y), Math.min(yBot - 1, bottom), {
           salt: 4000 + k * 7 + m,
-          amp: 1,
+          amp: 0.7,
           step: 16,
         }),
       );

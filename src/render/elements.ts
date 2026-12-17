@@ -10,8 +10,8 @@ export type NonRoomElement = WallElement | DoorElement | LabelElement;
 const WALL_OPTS = {
   stroke: INK,
   strokeWidth: 2.5,
-  roughness: 2.2,
-  bowing: 2,
+  roughness: 3,
+  bowing: 3,
   seed: 42,
 };
 
@@ -53,7 +53,7 @@ export function drawElement(
         ...WALL_OPTS,
         seed: seed + 1,
         strokeWidth: 1.5,
-        roughness: 1.8,
+        roughness: 2.4,
       });
       break;
     }
