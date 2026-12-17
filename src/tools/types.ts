@@ -3,8 +3,8 @@ import type { Point } from '../core/types';
 export interface ToolContext {
   /** Convert a screen-space point to world-space coordinates */
   screenToWorld: (p: Point) => Point;
-  /** Current grid size in world units */
-  gridSize: number;
+  /** Snap a world point to the grid, or return it unchanged when snapping is off */
+  snapPoint: (p: Point) => Point;
   /** Request a re-render (for tool previews) */
   requestRender: () => void;
   /** Hit-test threshold in world units, scaled for pointer type and zoom */

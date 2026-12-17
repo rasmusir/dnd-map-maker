@@ -8,7 +8,7 @@ import {
   exportJSON,
   importJSON,
 } from '../core/storage';
-import type { MapData } from '../core/types';
+import type { MapData, MapElement } from '../core/types';
 
 function getCurrentMapData(): MapData {
   const { elements, gridSize, mapName } = useMapStore.getState();
@@ -45,6 +45,47 @@ export function createMenu(container: HTMLElement): void {
     if (nameInput.value !== state.mapName) {
       nameInput.value = state.mapName;
     }
+  });
+
+  // Room label editor — visible only while a room is selected
+  const labelGroup = document.createElement('div');
+  labelGroup.className = 'menu-group';
+  labelGroup.style.display = 'none';
+  const labelInput = document.createElement('input');
+  labelInput.type = 'text';
+  labelInput.className = 'map-name-input';
+  labelInput.placeholder = 'Room label (optional)';
+  labelInput.style.width = '150px';
+  labelGroup.appendChild(labelInput);
+  menu.appendChild(labelGroup);
+
+  let editingRoomId: string | null = null;
+  let labelCheckpointDone = false;
+
+  useMapStore.subscribe((state) => {
+    const sel = state.elements.find((e) => e.id === state.selectedId);
+    const room = sel && sel.type === 'room' ? sel : null;
+    const nextId = room ? room.id : null;
+    if (nextId !== editingRoomId) {
+      editingRoomId = nextId;
+      labelCheckpointDone = false;
+    }
+    labelGroup.style.display = room ? 'flex' : 'none';
+    if (room && document.activeElement !== labelInput) {
+      labelInput.value = room.label ?? '';
+    }
+  });
+
+  labelInput.addEventListener('input', () => {
+    const store = useMapStore.getState();
+    if (!editingRoomId) return;
+    if (!labelCheckpointDone) {
+      store.checkpoint();
+      labelCheckpointDone = true;
+    }
+    store.updateElementTransient(editingRoomId, {
+      label: labelInput.value,
+    } as Partial<MapElement>);
   });
 
   // Save button
@@ -108,9 +149,19 @@ export function createMenu(container: HTMLElement): void {
   menu.appendChild(loadWrapper);
 
   // Export PNG
+  const pngLabelsLabel = document.createElement('label');
+  pngLabelsLabel.className = 'png-labels-toggle';
+  pngLabelsLabel.title = 'Include room labels in the exported image';
+  const pngLabelsCheckbox = document.createElement('input');
+  pngLabelsCheckbox.type = 'checkbox';
+  pngLabelsCheckbox.checked = true;
+  pngLabelsLabel.appendChild(pngLabelsCheckbox);
+  pngLabelsLabel.appendChild(document.createTextNode('Labels in PNG'));
+  menu.appendChild(pngLabelsLabel);
+
   const pngBtn = createButton('Export PNG', () => {
     const { elements, gridSize, mapName } = useMapStore.getState();
-    const dataUrl = renderToPNG(elements, gridSize);
+    const dataUrl = renderToPNG(elements, gridSize, 40, pngLabelsCheckbox.checked);
     const a = document.createElement('a');
     a.href = dataUrl;
     a.download = `${mapName.replace(/[^a-z0-9]/gi, '-').toLowerCase()}.png`;

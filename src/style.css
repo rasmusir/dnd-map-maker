@@ -70,6 +70,16 @@ body {
   gap: 4px;
 }
 
+.png-labels-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #ccc;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
 .slot-select {
   background: #333;
   border: 1px solid #555;

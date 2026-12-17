@@ -1,5 +1,5 @@
 import { useMapStore } from '../core/store';
-import { distToSegment, pointInRect, snapToGrid } from '../core/geometry';
+import { distToSegment, pointInRect } from '../core/geometry';
 import type { MapElement, Point } from '../core/types';
 import type { Tool } from './types';
 import { getHandles, handleAt, resizeRoom, type HandleId } from './handles';
@@ -95,10 +95,10 @@ export function createSelectTool(): Tool {
       if (!el) return;
 
       if (dragging.mode === 'move') {
-        const snapped = snapToGrid(
-          { x: world.x - dragging.offsetX, y: world.y - dragging.offsetY },
-          ctx.gridSize,
-        );
+        const snapped = ctx.snapPoint({
+          x: world.x - dragging.offsetX,
+          y: world.y - dragging.offsetY,
+        });
         const curX = el.type === 'wall' ? el.x1 : el.x;
         const curY = el.type === 'wall' ? el.y1 : el.y;
         const dx = snapped.x - curX;
@@ -124,7 +124,7 @@ export function createSelectTool(): Tool {
           } as Partial<MapElement>);
         }
       } else {
-        const snapped = snapToGrid(world, ctx.gridSize);
+        const snapped = ctx.snapPoint(world);
         let updates: Partial<MapElement>;
         if (el.type === 'wall') {
           updates =
